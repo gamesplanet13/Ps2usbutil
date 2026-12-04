@@ -14,11 +14,18 @@
 <header class="top"><div class="frame brand"><img src="/icon.svg" alt="" width="38" height="38"><span>GamesPlanet <strong>PS2 USB</strong></span><button id="manage" hidden>Pass</button><span id="pass" class="pill">Checking access…</span></div></header>
 <main class="frame">
   <section id="access" class="panel" aria-labelledby="access-title">
-    <div class="section-head"><div><h1 id="access-title">Unlock PS2 USB</h1><p>Sign in with Google to redeem an access key or choose a paid plan.</p></div></div>
+    <div class="section-head"><div><h1 id="access-title">Unlock PS2 USB</h1><p>Sign in, get an access key, then send your registration for owner approval.</p></div></div>
     <div class="actions"><a id="sign-in" href="/auth/login" hidden>Sign in with Google</a><button id="sign-out" hidden>Sign out</button></div>
+    <p id="registration-status" role="status"></p>
+    <div class="actions"><a id="whatsapp-key" target="_blank" rel="noopener" hidden>Request a key on WhatsApp</a></div>
     <form id="redeem-form" class="redeem" hidden>
+      <div class="registration-fields">
+        <label>Name<input id="registration-name" autocomplete="name" required maxlength="100"></label>
+        <label>Email<input id="registration-email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label>Mobile<input id="registration-mobile" type="tel" autocomplete="tel" required maxlength="20"></label>
+      </div>
       <label for="access-key">Access key</label>
-      <div class="actions"><input id="access-key" type="password" maxlength="100" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter your GamesPlanet key"><button id="redeem-key" class="primary">Redeem key</button></div>
+      <div class="actions"><input id="access-key" type="password" maxlength="100" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter your GamesPlanet key"><button id="redeem-key" class="primary">Submit registration</button></div>
       <p id="key-note" role="status"></p>
     </form>
     <div id="plans" class="plans"></div>

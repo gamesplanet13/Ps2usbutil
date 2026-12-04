@@ -29,6 +29,15 @@ public final class MainActivity extends Activity {
     private TextView storageStatus;
     private EditText address;
     private SharedPreferences preferences;
+    private Updates updates;
+    private TextView updateStatus;
+    private final android.os.Handler timer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable scheduledUpdate = new Runnable() {
+        public void run() {
+            checkUpdate(false);
+            timer.postDelayed(this, 15 * 60 * 1000);
+        }
+    };
 
     @Override
     public void onCreate(Bundle state) {
@@ -65,6 +74,10 @@ public final class MainActivity extends Activity {
         open.setTextColor(BACKGROUND);
         add(content, open, 12);
         add(content, text("Chrome opens the installer for Google sign-in, access keys and USB file selection.", 14, SECONDARY), 10);
+        updateStatus = text("", 14, SECONDARY);
+        add(content, updateStatus, 14);
+        add(content, button("Check for app update", () -> checkUpdate(true)), 6);
+        updates = new Updates(this, updateStatus);
         setContentView(scroll);
     }
 
@@ -72,6 +85,24 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (storageStatus != null) refreshStorage();
+        timer.removeCallbacks(scheduledUpdate);
+        timer.post(scheduledUpdate);
+    }
+
+    @Override
+    protected void onPause() {
+        timer.removeCallbacks(scheduledUpdate);
+        super.onPause();
+    }
+
+    private void checkUpdate(boolean manual) {
+        if (updates == null) return;
+        String origin = preferences.getString("origin", "");
+        if (origin.isEmpty()) {
+            if (manual) updateStatus.setText("Save the GamesPlanet installer HTTPS address first.");
+            return;
+        }
+        updates.check(origin, manual);
     }
 
     private void refreshStorage() {
@@ -114,6 +145,7 @@ public final class MainActivity extends Activity {
         }
         String origin = "https://" + parsed.getRawAuthority() + "/";
         preferences.edit().putString("origin", origin).apply();
+        checkUpdate(false);
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(origin));
         intent.addCategory(Intent.CATEGORY_BROWSABLE);
         try {

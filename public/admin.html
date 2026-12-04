@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GamesPlanet · Registration approvals</title><link rel="stylesheet" href="/style.css"><script src="/admin.js" defer></script></head>
+<body><main class="frame">
+<section class="panel"><h1>Registration approvals</h1>
+<form id="login" class="actions" hidden><label for="password">Owner password</label>
+<input id="password" type="password" required autocomplete="current-password"><button class="primary">Sign in</button></form>
+<p id="status" role="status"></p></section>
+<div id="workspace" hidden>
+<section class="panel"><h2>Issue an access key</h2><form id="issue" class="actions">
+<label for="duration">Duration</label><select id="duration"></select><button class="primary">Generate key</button></form>
+<output id="key"></output></section>
+<section class="panel"><div class="actions"><label for="filter">Requests</label>
+<select id="filter"><option value="pending">Pending</option><option value="approved">Approved</option>
+<option value="rejected">Rejected</option></select><button id="refresh">Refresh</button>
+<button id="logout">Sign out</button></div><div id="requests"></div></section>
+</div></main></body></html>

@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 import manage_access_keys
+import publish_android
 import server
 import windows_usb
 from fixture import make_iso
@@ -126,6 +127,8 @@ def main():
             return windows_usb.main()
         if action == "--owner-keys":
             return manage_access_keys.main()
+        if action == "--publish-apk":
+            return publish_android.main()
         if action == "--serve":
             return server.main()
         if action == "--self-test":
@@ -136,7 +139,7 @@ def main():
                 assert server.Library.metadata(fixture, {})["serial"] == "SLUS_123.45"
             print("Bundled Windows app self-test passed.")
             return
-        raise SystemExit("Use --serve, --usb-tools, --owner-keys or --self-test.")
+        raise SystemExit("Use --serve, --usb-tools, --owner-keys, --publish-apk or --self-test.")
     desktop()
 
 

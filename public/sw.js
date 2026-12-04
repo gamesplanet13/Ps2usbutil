@@ -1,4 +1,4 @@
-const CACHE = 'gamesplanet-ps2-usb-v2';
+const CACHE = 'gamesplanet-ps2-usb-v3';
 const shell = ['/', '/app.js', '/opl.js', '/sha.js', '/style.css', '/icon.svg', '/manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys =>

@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from accounts import Accounts
 from billing import Billing, PLANS
+from registration import Registration
 from images import CHUNK, Library, ImageError, key, load_map
 
 BASE = Path(__file__).resolve().parent
@@ -97,6 +98,15 @@ class State:
         self.source_only = args.source_only
         self.origin = os.environ.get("GP_APP_ORIGIN", f"http://127.0.0.1:{args.port}").rstrip("/")
         self.accounts = Accounts(self.origin)
+        self.registration = Registration(self.billing, self.accounts.signing)
+        if not self.demo:
+            self.billing.registration = self.registration
+        self.admin_password = os.environ.get("GP_ADMIN_PASSWORD", "").encode()
+        self.admin_tag = "owner-" + self.accounts.sign("admin:" + self.admin_password.hex())
+        self.admin_ready = bool(len(self.admin_password) >= 20 and len(self.accounts.signing) >= 32
+                                and self.origin.startswith("https://"))
+        self.whatsapp = os.environ.get("GP_WHATSAPP", "917983624797")
+        self.android_releases = data / "android-releases"
         self.upstream = os.environ.get("GP_PRIMARY_BRIDGE", "").rstrip("/")
         self.bridge_key = os.environ.get("GP_BRIDGE_KEY", "")
         if (self.source_only or self.upstream) and len(self.bridge_key) < 32:
@@ -193,10 +203,33 @@ class Handler(BaseHTTPRequestHandler):
         if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
             raise PermissionError("Sign in to continue")
         status = self.state.billing.status(token)
-        if paid and not (status["active"] or self.state.demo):
-            self.send(402, {"error": "An active pass is required. Redeem an access key or choose a paid plan."})
+        if paid and not self.state.demo and (not status["active"] or not self.state.registration.status(token)["approved"]):
+            self.send(402, {"error": "An approved registration and active pass are required."})
             return None
         return token
+
+    def verify_admin(self):
+        state = self.state
+        if not state.admin_ready:
+            raise PermissionError("Owner login is awaiting HTTPS and private password setup")
+        ticket = state.accounts.cookie(self, "gp_owner")
+        if not hmac.compare_digest(state.accounts.validate(ticket), state.admin_tag):
+            raise PermissionError("Owner sign-in required")
+
+    def android_release(self, path):
+        releases = self.state.android_releases
+        latest = releases / "latest.json"
+        if not latest.is_file():
+            return self.send(404, {"error": "No Android update is published yet"})
+        manifest = json.loads(latest.read_text(encoding="utf-8"))
+        apk = manifest["apk"]
+        if not re.fullmatch(r"/updates/android/[0-9]+-[a-f0-9]{64}\.apk", apk):
+            raise ValueError("Invalid Android release manifest")
+        if path == "/updates/android/latest.json":
+            return self.send(200, manifest)
+        if path != apk:
+            return self.send(404, {"error": "Android update was superseded"})
+        return self.send(200, (releases / apk.rsplit("/", 1)[1]).read_bytes(), "application/vnd.android.package-archive")
 
     def bridge(self):
         provided = self.headers.get("X-GP-Bridge", "")
@@ -264,9 +297,21 @@ class Handler(BaseHTTPRequestHandler):
             location, cookie = state.accounts.login()
             return self.send(302, b"", "text/plain", {"Location": location, "Set-Cookie": cookie})
         if path == "/auth/return":
-            token, cookie = state.accounts.finish(self, parse_qs(urlsplit(self.path).query))
+            token, email, cookie = state.accounts.finish(self, parse_qs(urlsplit(self.path).query))
             state.billing.ensure_device(token)
+            state.registration.account_email(token, email)
             return self.send(302, b"", "text/plain", {"Location": "/", "Set-Cookie": cookie})
+        if path.startswith("/updates/android/"):
+            return self.android_release(path)
+        if path in {"/admin", "/admin.js"}:
+            filename = "admin.html" if path == "/admin" else "admin.js"
+            return self.send(200, (BASE / "public" / filename).read_bytes(),
+                             "text/html; charset=utf-8" if path == "/admin" else "text/javascript")
+        if path == "/api/admin/registrations":
+            self.verify_admin()
+            query = parse_qs(urlsplit(self.path).query)
+            return self.send(200, {"items": state.registration.queue(query.get("status", ["pending"])[0]),
+                                   "plans": PLANS})
         if path in PUBLIC:
             file = BASE / "public" / PUBLIC[path]
             return self.send(200, file.read_bytes(), ("text/javascript" if file.suffix == ".js" else
@@ -277,11 +322,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, state.catalog.snapshot())
         if path == "/api/config":
             return self.send(200, {"plans": PLANS, "demo": state.demo, "accountConfigured": state.accounts.enabled,
+                                   "whatsapp": state.whatsapp if re.fullmatch(r"[0-9]{10,15}", state.whatsapp) else "",
                                    "channels": CHANNELS + [x for x in os.environ.get("GP_THIRD_CHANNEL", "").split()
                                                            if x.startswith("https://www.youtube.com/")][:1]})
         if path == "/api/status":
             token = self.device()
-            return self.send(200, {**state.billing.status(token), "demo": state.demo})
+            status = state.billing.status(token)
+            registration = state.registration.status(token)
+            if not state.demo:
+                status["active"] = status["active"] and registration["approved"]
+            return self.send(200, {**status, **registration, "demo": state.demo})
         token = self.device(paid=True)
         if not token:
             return
@@ -356,6 +406,27 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Origin") != state.origin:
             raise PermissionError("Request origin does not match the app")
         body = self.body()
+        if path == "/api/admin/login":
+            password = body.get("password", "")
+            if (not state.admin_ready or not isinstance(password, str)
+                    or not hmac.compare_digest(password.encode(), state.admin_password)):
+                raise PermissionError("Invalid owner password, or owner login is awaiting setup")
+            session = state.accounts.ticket(state.admin_tag, 4 * 3600)
+            cookie = state.accounts.set_cookie("gp_owner", session, 4 * 3600)
+            return self.send(200, {"ok": True}, headers={"Set-Cookie": cookie})
+        if path.startswith("/api/admin/"):
+            self.verify_admin()
+            if path == "/api/admin/review":
+                return self.send(200, state.registration.review(body.get("id"), body.get("action")))
+            if path == "/api/admin/issue-key":
+                reference, code = state.billing.issue_access_key(body.get("plan"))
+                return self.send(201, {"reference": reference, "code": code})
+            if path == "/api/admin/logout":
+                cookie = state.accounts.set_cookie("gp_owner", "", 0)
+                return self.send(200, {"ok": True}, headers={"Set-Cookie": cookie})
+            return self.send(404, {"error": "Unknown owner action"})
+        if path == "/api/register-customer":
+            return self.send(201, state.registration.submit(self.device(), body))
         if path == "/api/logout":
             return self.send(200, {"ok": True}, headers={"Set-Cookie": state.accounts.set_cookie("gp_session", "", 0)})
         if path == "/api/register" and state.demo:
@@ -363,7 +434,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sync":
             state.catalog.sync(force=True)
             return self.send(200, state.catalog.snapshot())
-        if path == "/api/redeem-key":
+        if path == "/api/redeem-key" and state.demo:
             return self.send(200, state.billing.redeem_access_key(self.device(), body.get("code")))
         if path == "/api/checkout":
             return self.send(200, state.billing.checkout(self.device(), body["plan"]))

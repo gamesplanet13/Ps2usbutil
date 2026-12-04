@@ -53,7 +53,7 @@ class Accounts:
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
         ticket = self.ticket(state + "~" + verifier, 600)
         query = urlencode({"client_id": self.client, "redirect_uri": self.origin + "/auth/return",
-                           "scope": "openid", "response_type": "code", "state": state,
+                           "scope": "openid email", "response_type": "code", "state": state,
                            "code_challenge": challenge, "code_challenge_method": "S256"})
         return "https://accounts.google.com/o/oauth2/v2/auth?" + query, self.set_cookie("gp_flow", ticket, 600)
 
@@ -77,12 +77,15 @@ class Accounts:
         profile = urllib.request.Request("https://openidconnect.googleapis.com/v1/userinfo",
                                          headers={"Authorization": "Bearer " + credential})
         with urllib.request.urlopen(profile, timeout=15) as response:
-            subject = json.load(response)["sub"]
+            user = json.load(response)
+        subject, email = user["sub"], user.get("email", "").strip().lower()
+        if not user.get("email_verified") or not email or len(email) > 254:
+            raise PermissionError("Sign in with a verified Google email")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", subject):
             raise ValueError("Google did not return an account identifier")
         # Never store the Google token. Derive a stable, pseudonymous billing identity.
         identity = base64.urlsafe_b64encode(bytes.fromhex(self.sign("google:" + subject))).decode().rstrip("=")
-        return identity, self.set_cookie("gp_session", self.ticket(identity, 30 * 86400), 30 * 86400)
+        return identity, email, self.set_cookie("gp_session", self.ticket(identity, 30 * 86400), 30 * 86400)
 
     def session(self, request):
         return self.validate(self.cookie(request, "gp_session")) if self.enabled else ""

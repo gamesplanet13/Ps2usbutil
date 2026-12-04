@@ -8,3 +8,8 @@ button,input,select{font:inherit}input,select,button{color:inherit}button,select
 .redeem label{font-weight:700}.redeem .actions{margin:7px 0 0}
 .redeem input{background:#15212c;border:1px solid var(--edge);border-radius:8px;padding:8px 12px;min-width:0;flex:1}
 #key-note{color:var(--sub);font-size:.88rem;margin:8px 0 0}#key-note:empty{display:none}
+
+.registration-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.registration-fields label{display:grid;gap:5px;font-size:.9rem}
+.registration-fields input{width:100%;min-width:0}
+@media(max-width:630px){.registration-fields{grid-template-columns:1fr}}

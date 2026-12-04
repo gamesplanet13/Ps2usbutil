@@ -14,6 +14,7 @@ let drive, installed = [], catalog = [], library = {}, paired = null;
 let audio, paused = false, running = false, usbBusy = false, cancellation, toastTimer, active = false, expires = 0, demo = false;
 let refreshed = 0;
 let signedIn = false, configureAccount = false, showPlans = false;
+let registrationState = 'new';
 
 async function api(path, options = {}) {
   const headers = {...options.headers};
@@ -54,7 +55,7 @@ function setAccess(status, until) {
   el('manage').hidden = !active || demo;
   el('sign-in').hidden = signedIn || demo || !configureAccount;
   el('sign-out').hidden = !signedIn || demo;
-  el('redeem-form').hidden = !signedIn || demo;
+  el('redeem-form').hidden = !signedIn || demo || registrationState === 'pending';
   el('workspace').hidden = !active && !running;
   el('pass').textContent = active ?
     (demo ? 'Local test' : 'Access until ' + new Date(until * 1000).toLocaleString()) : 'Access locked';
@@ -80,7 +81,7 @@ async function checkAccess(initial = false) {
       signedIn = false;
       setAccess(false, 0);
       el('plans').querySelectorAll('button').forEach(button => { button.disabled = true; });
-      el('pay-note').textContent = configureAccount ? 'Sign in to redeem an access key or choose a paid pass.' : 'Google sign-in is awaiting store setup.';
+      el('pay-note').textContent = configureAccount ? 'Sign in to register, request a key or choose a paid pass.' : 'Google sign-in is awaiting store setup.';
       return;
     }
     if (!initial) throw error;
@@ -89,6 +90,19 @@ async function checkAccess(initial = false) {
     status = await api('status');
   }
   signedIn = true;
+  registrationState = status.registration || 'new';
+  if (!demo) {
+    if (status.email) {
+      el('registration-email').value = status.email;
+      el('registration-email').readOnly = true;
+    }
+    el('registration-status').textContent = registrationState === 'pending'
+      ? 'Registration awaiting owner approval · ' + status.requestId
+      : registrationState === 'rejected' ? 'The last request was declined. Contact GamesPlanet or submit another key.'
+      : registrationState === 'approved' ? 'Registration approved.' : '';
+    const input = el('access-key');
+    if (status.paymentKey && !input.value) input.value = status.paymentKey;
+  }
   setAccess(status.active || demo, status.expires);
   el('plans').querySelectorAll('button').forEach(button => {
     button.disabled = !status.configured || button.dataset.plan === 'trial' && (status.trialUsed || status.active);
@@ -99,7 +113,11 @@ async function checkAccess(initial = false) {
 async function beginCheckout(plan) {
   el('pay-note').textContent = 'Opening a secure payment link…';
   const order = await api('checkout', {body: {plan}});
-  if (order.paid) return checkAccess();
+  if (order.paid) {
+    await checkAccess();
+    el('pay-note').textContent = 'Payment verified. Submit the registration form with your key.';
+    return;
+  }
   pending = order.id;
   checkoutUrl = order.url;
   localStorage.setItem('gp-payment', pending);
@@ -120,7 +138,8 @@ async function verify() {
   }
   if (result.state === 'paid') {
     await checkAccess();
-    toast('Payment verified. Your PS2 USB pass is active.');
+    el('pay-note').textContent = 'Payment verified. Your key is ready in the registration form.';
+    toast('Payment verified. Submit registration for owner approval.');
   } else {
     el('pay-note').textContent = result.state === 'pending'
       ? 'Payment is pending. Check again after checkout.' : 'Payment link ' + result.state + '. Select a plan to try again.';
@@ -130,6 +149,12 @@ async function verify() {
 function renderConfig(config) {
   demo = config.demo;
   configureAccount = config.accountConfigured;
+  if (config.whatsapp && !demo) {
+    const link = el('whatsapp-key');
+    link.href = 'https://wa.me/' + config.whatsapp + '?text=' +
+      encodeURIComponent('Sat Sri Akal, I would like a GamesPlanet PS2 USB registration key.');
+    link.hidden = false;
+  }
   for (const [id, [label, price]] of Object.entries(config.plans)) {
     const button = document.createElement('button');
     button.dataset.plan = id;
@@ -583,14 +608,19 @@ el('redeem-form').addEventListener('submit', async event => {
   const button = el('redeem-key');
   const message = el('key-note');
   button.disabled = true;
-  message.textContent = 'Checking access key…';
+  message.textContent = 'Submitting registration…';
   try {
-    const result = await api('redeem-key', {body: {code: input.value}});
+    const result = await api('register-customer', {body: {
+      name: el('registration-name').value, email: el('registration-email').value,
+      mobile: el('registration-mobile').value, code: input.value,
+    }});
     input.value = '';
     message.textContent = '';
     showPlans = false;
-    setAccess(true, result.expires);
-    toast('Access key redeemed. Your PS2 USB pass is active.');
+    registrationState = result.status;
+    el('registration-status').textContent = 'Registration awaiting owner approval · ' + result.id;
+    el('redeem-form').hidden = true;
+    toast('Registration submitted. GamesPlanet will review it.');
     await checkAccess().catch(() => {});
   } catch (error) {
     message.textContent = error.message;
@@ -645,7 +675,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
   await checkAccess(true);
   if (pending && signedIn) verify().catch(() => {});
   setInterval(() => {
-    if (active && !demo && Date.now() / 1000 >= expires) checkAccess().catch(() => setAccess(false, 0));
+    if (signedIn && !demo) checkAccess().catch(() => { if (active && Date.now() / 1000 >= expires) setAccess(false, 0); });
     if (active) api('catalog').then(snapshot => {
       if (snapshot.updated !== refreshed) { catalog = snapshot.games; refreshed = snapshot.updated; renderCatalog(); }
     }).catch(() => {});

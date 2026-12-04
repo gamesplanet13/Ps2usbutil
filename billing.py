@@ -50,6 +50,7 @@ def expiry(start, plan):
 class Billing:
     def __init__(self, path, key, secret):
         self.path = path
+        self.registration = None
         self.credential = base64.b64encode(f"{key}:{secret}".encode()).decode() if key and secret else ""
         with self.db() as db:
             db.executescript("""
@@ -210,8 +211,11 @@ class Billing:
             return {"state": "pending", "expires": current["expires"]}
         if result.get("currency") != "INR" or result.get("amount") != price or result.get("amount_paid") != price:
             raise ValueError("Payment amount mismatch")
-        until = expiry(max(int(time.time()), current["expires"]), order["plan"])
         db.execute("UPDATE orders SET state='paid' WHERE id=?", (order["id"],))
+        if self.registration:
+            self.registration.payment_settled(db, order)
+            return {"state": "paid", "expires": current["expires"]}
+        until = expiry(max(int(time.time()), current["expires"]), order["plan"])
         db.execute("UPDATE devices SET expires=?, trial=trial OR ? WHERE token=?",
                    (until, order["plan"] == "trial", order["device"]))
         return {"state": "paid", "expires": until}
