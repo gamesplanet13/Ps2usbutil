@@ -1,0 +1,12 @@
+# Python and local app state
+__pycache__/
+*.py[cod]
+.venv/
+data/
+*.sqlite3*
+.env
+.env.*
+
+# Owner-only access key material
+starter_access_key.json
+*Starter_Access_Key*.txt
