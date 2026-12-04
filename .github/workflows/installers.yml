@@ -49,9 +49,11 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: false
       - name: Build Android APK
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           bash android/build.sh
       - name: Sign and verify Android test build
         shell: bash
