@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1014">
+<title>GamesPlanet PS2 USB</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="top"><div class="frame brand"><img src="/icon.svg" alt="" width="38" height="38"><span>GamesPlanet <strong>PS2 USB</strong></span><button id="manage" hidden>Pass</button><span id="pass" class="pill">Checking access…</span></div></header>
+<main class="frame">
+  <section id="access" class="panel" aria-labelledby="access-title">
+    <div class="section-head"><div><h1 id="access-title">Unlock PS2 USB</h1><p>Sign in with Google to redeem an access key or choose a paid plan.</p></div></div>
+    <div class="actions"><a id="sign-in" href="/auth/login" hidden>Sign in with Google</a><button id="sign-out" hidden>Sign out</button></div>
+    <form id="redeem-form" class="redeem" hidden>
+      <label for="access-key">Access key</label>
+      <div class="actions"><input id="access-key" type="password" maxlength="100" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter your GamesPlanet key"><button id="redeem-key" class="primary">Redeem key</button></div>
+      <p id="key-note" role="status"></p>
+    </form>
+    <div id="plans" class="plans"></div>
+    <div class="actions"><button id="verify" hidden>Check payment</button><a id="checkout" hidden target="_blank" rel="noopener">Open checkout</a></div>
+    <p id="pay-note" role="status"></p>
+    <nav id="channels" class="channels" aria-label="GamesPlanet YouTube channels"></nav>
+  </section>
+
+  <div id="workspace" hidden>
+    <section class="panel" aria-labelledby="usb-title">
+      <div class="section-head"><div><h1 id="usb-title">Your PS2 USB</h1><p id="drive">Plug in a USB drive, then select its root folder.</p></div><button id="choose" class="primary">Select USB</button></div>
+      <dl class="metrics"><div><dt>Total</dt><dd id="total">–</dd></div><div><dt>Used</dt><dd id="used">–</dd></div><div><dt>Free</dt><dd id="free">–</dd></div><div><dt>PS2 games</dt><dd id="installed">–</dd></div></dl>
+      <div class="actions"><button id="rescan" disabled>Rescan USB</button><button id="verify-games" disabled>Verify checked games</button><button id="covers" disabled>Sync covers</button><button id="remove-usb" class="danger" disabled>Remove checked games</button><a href="http://127.0.0.1:8741/" id="helper" target="_blank" rel="noopener">Windows USB tools</a></div>
+      <p class="detail" id="platform">Android formatting is in your phone’s USB storage settings. The browser cannot read drive capacity or format a volume by itself.</p>
+      <div id="usb-list" class="rows"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="library-title">
+      <div class="section-head"><div><h2 id="library-title">PS2 game library</h2><p id="catalog-info">Loading catalog…</p></div><button id="sync">Refresh libraries</button></div>
+      <div class="filters"><label>Source<select id="library"><option value="any">PC first, then archive</option><option value="primary">Primary · Store PC</option><option value="archive">Secondary · Archive</option></select></label><label>Find a game<input type="search" id="search" placeholder="Search by title" autocomplete="off"></label><label class="availability"><input type="checkbox" id="available"> Available only</label></div>
+      <div class="actions"><button id="mark">Select all available matches</button><button id="clear">Clear selection</button><span id="selected" class="detail" aria-live="polite"></span></div>
+      <div id="games" class="rows catalog"></div>
+    </section>
+
+    <section class="panel transfer" aria-labelledby="queue-title">
+      <div class="section-head"><div><h2 id="queue-title">Transfer</h2><p id="progress-label" role="status">Select games from the library to begin.</p></div></div>
+      <progress id="progress" value="0" max="100" aria-label="Current game transfer"></progress>
+      <div class="actions"><button id="start" class="primary" disabled>Start copying</button><button id="pause" disabled>Pause</button><button id="stop" class="danger" disabled>Stop</button><button id="enable-notifications">Enable notifications</button></div>
+      <ol id="log" class="detail" aria-live="polite"></ol>
+    </section>
+  </div>
+  <p id="message" class="toast" role="status" hidden></p>
+</main>
+<template id="row"><label class="row"><input type="checkbox"><span class="row-main"><strong></strong><small></small></span><span class="size"></span></label></template>
+</body>
+</html>

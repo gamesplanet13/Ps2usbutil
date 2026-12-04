@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows USB tools · GamesPlanet</title>
+<link rel="stylesheet" href="/style.css"><script src="/windows.js" defer></script>
+</head>
+<body><main class="frame">
+  <section class="panel">
+    <div class="section-head"><div><h1>Windows USB tools</h1>
+    <p>Select the USB drive you want to pair or format.</p></div><button id="refresh">Refresh</button></div>
+    <label>USB drive <select id="drive"></select></label>
+    <div class="actions"><button id="pair" class="primary">Pair for capacity and fragmentation</button>
+    <button id="format" class="danger">Format to FAT32</button></div>
+    <p class="detail">Formatting erases the selected volume. Run the helper as administrator to format. Reopen the USB in the main app after formatting.</p>
+    <p id="status" role="status"></p>
+  </section>
+</main></body></html>

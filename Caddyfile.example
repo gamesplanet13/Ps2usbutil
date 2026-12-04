@@ -1,0 +1,8 @@
+your-app-domain.example {
+    reverse_proxy 127.0.0.1:8740
+}
+
+# Optional store-PC Caddy instance
+# owner-bridge.example {
+#     reverse_proxy 127.0.0.1:8742
+# }
