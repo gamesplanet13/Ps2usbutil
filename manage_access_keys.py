@@ -31,9 +31,11 @@ def create_key(billing, plan):
 
 
 def activate_starter(billing):
-    manifest = BASE / "starter_access_key.json"
+    manifest = billing.path.parent / "starter_access_key.json"
     if not manifest.is_file():
-        raise ValueError("Copy starter_access_key.json from your owner ZIP, or generate a new key.")
+        manifest = BASE / "starter_access_key.json"
+    if not manifest.is_file():
+        raise ValueError("Copy starter_access_key.json from your owner ZIP into the customer data directory, or generate a new key.")
     starter = json.loads(manifest.read_text(encoding="utf-8"))
     key_id, inserted = billing.register_access_key(starter["digest"], starter["plan"])
     if inserted:

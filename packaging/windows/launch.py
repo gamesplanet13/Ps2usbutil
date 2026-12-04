@@ -95,7 +95,8 @@ def desktop():
                 command = [sys.executable, "--usb-tools", "--app-origin", origin]
             else:
                 command = [sys.executable, __file__, "--usb-tools", "--app-origin", origin]
-            subprocess.Popen(command, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            subprocess.Popen(command, creationflags=subprocess.CREATE_NEW_CONSOLE,
+                             env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
         except (OSError, ValueError) as error:
             messagebox.showerror("Windows USB tools", str(error), parent=root)
 
